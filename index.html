@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Streamly – Transmisiones en vivo</title>
+<style>
+:root{--bg:#f4f2f9;--panel:#fff;--panel2:#ebe7f5;--text:#1d1830;--muted:#6b6485;--accent:#7c3aed;--live:#e11d48;--line:#d9d3ea;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0c16;--panel:#18142a;--panel2:#221c3a;--text:#efeaff;--muted:#9d94bd;--accent:#9b6cff;--live:#ff4d6d;--line:#2d2548;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e0c16;--panel:#18142a;--panel2:#221c3a;--text:#efeaff;--muted:#9d94bd;--accent:#9b6cff;--live:#ff4d6d;--line:#2d2548;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.logo{font-weight:800;font-size:19px;color:var(--accent);letter-spacing:-.5px}
+.sp{flex:1}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:var(--panel2);color:var(--text)}
+button.live{background:var(--live)}
+button:disabled{opacity:.5;cursor:default}
+input{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+main{display:grid;grid-template-columns:220px minmax(0,1fr) 330px;height:calc(100vh - 56px);height:calc(100dvh - 56px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+aside,.chat{background:var(--panel);overflow:auto}
+aside{border-right:1px solid var(--line);padding:10px}
+aside h3{margin:6px 6px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.ch{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;cursor:pointer;width:100%;background:none;color:var(--text);text-align:left;font-weight:500}
+.ch:hover,.ch.on{background:var(--panel2)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;flex:none}
+.ch small{display:block;color:var(--muted);font-size:12px}
+.dot{color:var(--live);font-size:11px;font-weight:700}
+.stage{overflow:auto;padding:14px}
+.player{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;width:100%}
+.player canvas,.player video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+.badge{position:absolute;top:10px;left:10px;background:var(--live);color:#fff;font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px}
+.badge.demo{background:#555}
+.views{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:3px 8px;border-radius:6px}
+.info{display:flex;gap:12px;align-items:center;margin-top:12px}
+.info h2{margin:0;font-size:18px}
+.info p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.note{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--panel2);color:var(--muted);font-size:13px}
+.chat{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.chat h3{margin:0;padding:12px;text-align:center;font-size:13px;border-bottom:1px solid var(--line)}
+#msgs{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.m{word-break:break-word}.m b{color:var(--accent)}
+.sys{color:var(--muted);font-size:13px}
+.send{padding:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:6px}.row input{flex:1}
+.emo{display:flex;gap:4px;flex-wrap:wrap}.emo button{padding:4px 8px;background:var(--panel2);font-size:16px}
+@media (max-width:860px){
+main{grid-template-columns:1fr;height:auto}
+aside{display:flex;gap:6px;overflow-x:auto;border:0;border-bottom:1px solid var(--line)}
+aside h3{display:none}.ch{width:auto;flex:none}.ch small{display:none}
+.chat{border-left:0;height:60vh}
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">📺 Streamly</span>
+  <span class="sp"></span>
+  <button id="goBtn" class="live">🔴 Ir en vivo</button>
+</header>
+<main>
+  <aside>
+    <h3>Canales</h3>
+    <div id="list"></div>
+  </aside>
+  <section class="stage">
+    <div class="player" id="player"></div>
+    <div class="info">
+      <div class="av" id="iav"></div>
+      <div><h2 id="ititle"></h2><p id="isub"></p></div>
+    </div>
+    <div class="note" id="note"></div>
+  </section>
+  <section class="chat">
+    <h3>CHAT EN VIVO</h3>
+    <div id="msgs"></div>
+    <div class="send">
+      <div class="emo" id="emo"></div>
+      <div class="row"><input id="nick" maxlength="20" placeholder="Tu nombre" style="max-width:120px"><input id="txt" maxlength="200" placeholder="Escribe un mensaje…"><button id="sendBtn">Enviar</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const CH=[
+ {id:'juegos',name:'PixelRaid',cat:'Videojuegos',title:'Maratón de arcade retro 🎮',emoji:'🎮',col:'#7c3aed',v:1240},
+ {id:'musica',name:'DJ Caribe',cat:'Música',title:'Sesión de merengue y electrónica 🎧',emoji:'🎧',col:'#e11d48',v:860},
+ {id:'arte',name:'Lienzo Vivo',cat:'Arte',title:'Pintando en directo con acuarelas 🎨',emoji:'🎨',col:'#0891b2',v:410},
+ {id:'charla',name:'Café Tech',cat:'Charla',title:'Hablemos de programación ☕',emoji:'☕',col:'#d97706',v:230}
+];
+const $=id=>document.getElementById(id);
+let cur=CH[0], raf=0, unsub=null, db=null, local=[], myStream=null, live=false, tick=0;
+const MY={id:'mio',name:'Mi canal',cat:'En vivo',title:'Mi transmisión en vivo',emoji:'⭐',col:'#16a34a',v:0};
+
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+$('nick').value=store('nick')||'';
+$('nick').addEventListener('change',()=>store('nick',$('nick').value.trim()));
+
+function renderList(){
+  const l=$('list');l.textContent='';
+  const all=live?[MY,...CH]:CH;
+  all.forEach(c=>{
+    const b=document.createElement('button');b.className='ch'+(c.id===cur.id?' on':'');
+    const a=document.createElement('div');a.className='av';a.style.background=c.col+'33';a.textContent=c.emoji;
+    const t=document.createElement('div');
+    t.textContent=c.name;const s=document.createElement('small');
+    s.textContent=c.cat+' · ';const d=document.createElement('span');d.className='dot';d.textContent='● '+(c.id==='mio'?'EN VIVO':fmt(c.v));s.appendChild(d);t.appendChild(s);
+    b.append(a,t);b.onclick=()=>select(c);l.appendChild(b);
+  });
+}
+const fmt=n=>n>=1000?(n/1000).toFixed(1)+' mil':String(n);
+
+function select(c){
+  cur=c;renderList();
+  $('iav').style.background=c.col+'33';$('iav').textContent=c.emoji;
+  $('ititle').textContent=c.title;$('isub').textContent=c.name+' · '+c.cat;
+  cancelAnimationFrame(raf);
+  const p=$('player');p.textContent='';
+  const badge=document.createElement('div');
+  if(c.id==='mio'){
+    badge.className='badge';badge.textContent='● EN VIVO';
+    const v=document.createElement('video');v.autoplay=true;v.muted=true;v.playsInline=true;v.srcObject=myStream;p.append(v,badge);
+    $('note').textContent='Estás transmitiendo. Tu video se ve aquí en tu pantalla; el chat sí es compartido con todos los que abran esta página.';
+  }else{
+    badge.className='badge demo';badge.textContent='DEMO';
+    const cv=document.createElement('canvas');cv.width=960;cv.height=540;
+    const vw=document.createElement('div');vw.className='views';vw.id='vw';vw.textContent='👁 '+fmt(c.v);
+    p.append(cv,badge,vw);draw(cv,c);
+    $('note').textContent='Este canal es una demostración animada. Pulsa “Ir en vivo” para transmitir tu cámara o pantalla.';
+  }
+  openChat();
+}
+
+function draw(cv,c){
+  const x=cv.getContext('2d'),W=960,H=540;
+  const bars=Array.from({length:48},(_,i)=>i);
+  const f=()=>{
+    tick++;const t=tick/60;
+    const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#0e0c16');g.addColorStop(1,c.col+'66');
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    if(c.id==='musica'){
+      bars.forEach(i=>{const h=60+Math.abs(Math.sin(t*3+i*.4))*Math.abs(Math.cos(t+i*.15))*300;
+        x.fillStyle=`hsl(${340+i*2},90%,60%)`;x.fillRect(40+i*19,H-40-h,14,h)});
+    }else if(c.id==='arte'){
+      for(let i=0;i<9;i++){x.beginPath();x.arc(W/2+Math.cos(t+i)*300,H/2+Math.sin(t*1.3+i*2)*160,60+i*8,0,7);
+        x.fillStyle=`hsla(${180+i*20},80%,60%,.25)`;x.fill()}
+    }else if(c.id==='juegos'){
+      for(let i=0;i<14;i++){const px=(Math.sin(t*.9+i*1.7)*.5+.5)*(W-60),py=(Math.cos(t*1.1+i*2.3)*.5+.5)*(H-60);
+        x.fillStyle=`hsl(${i*26},85%,60%)`;x.fillRect(px,py,40,40)}
+    }else{
+      x.strokeStyle='#fff8';x.lineWidth=4;
+      for(let k=0;k<5;k++){x.beginPath();for(let px=0;px<=W;px+=8){const py=H/2+Math.sin(px*.012+t*2+k)*(40+k*20);px?x.lineTo(px,py):x.moveTo(px,py)}x.stroke()}
+    }
+    x.font='bold 34px system-ui';x.fillStyle='#fff';x.textAlign='center';x.fillText(c.emoji+'  '+c.name,W/2,60);
+    if(tick%90===0){c.v=Math.max(50,c.v+Math.round((Math.random()-.45)*30));const v=$('vw');if(v)v.textContent='👁 '+fmt(c.v)}
+    raf=requestAnimationFrame(f);
+  };f();
+}
+
+/* ---- Chat ---- */
+function addMsg(m){
+  const d=document.createElement('div');d.className='m';
+  const b=document.createElement('b');b.textContent=(m.name||'Anónimo')+': ';
+  d.append(b,document.createTextNode(m.text||''));
+  const box=$('msgs');const stick=box.scrollTop+box.clientHeight>=box.scrollHeight-40;
+  box.appendChild(d);if(stick)box.scrollTop=box.scrollHeight;
+}
+function sys(t){const d=document.createElement('div');d.className='sys';d.textContent=t;$('msgs').appendChild(d)}
+function openChat(){
+  if(unsub){unsub();unsub=null}
+  $('msgs').textContent='';
+  sys('Bienvenido al chat de '+cur.name+' 👋');
+  if(!db){sys('Chat sin conexión: tus mensajes solo se ven en tu pantalla.');local.filter(m=>m.ch===cur.id).forEach(addMsg);return}
+  let first=true,timer=setTimeout(()=>sys('Tardando en cargar el chat…'),10000);
+  try{
+    unsub=db.collection('msgs_'+cur.id).orderBy('ts','desc').limit(60).onSnapshot(s=>{
+      clearTimeout(timer);
+      if(first){first=false;[...s.docs].reverse().forEach(d=>addMsg(d.data()))}
+      else s.docChanges().forEach(c=>{if(c.type==='added')addMsg(c.doc.data())});
+    },e=>{clearTimeout(timer);sys('No se pudo leer el chat.')});
+  }catch(e){clearTimeout(timer);sys('No se pudo abrir el chat.')}
+}
+async function send(){
+  const t=$('txt').value.trim();if(!t)return;
+  const name=$('nick').value.trim()||'Anónimo';store('nick',name);
+  $('txt').value='';
+  const m={name,text:t,ts:Date.now(),ch:cur.id};
+  if(!db){local.push(m);addMsg(m);return}
+  try{await db.collection('msgs_'+cur.id).add({name,text:t,ts:m.ts})}catch(e){sys('No se pudo enviar el mensaje.')}
+}
+$('sendBtn').onclick=send;
+$('txt').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+['🔥','😂','❤️','👏','🎉','😮'].forEach(e=>{const b=document.createElement('button');b.textContent=e;b.onclick=()=>{$('txt').value+=e;$('txt').focus()};$('emo').appendChild(b)});
+
+/* ---- Ir en vivo ---- */
+$('goBtn').onclick=async()=>{
+  if(live){
+    myStream.getTracks().forEach(t=>t.stop());myStream=null;live=false;
+    $('goBtn').textContent='🔴 Ir en vivo';select(CH[0]);return;
+  }
+  try{
+    if(!navigator.mediaDevices)throw 0;
+    try{myStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true})}
+    catch(e){myStream=await navigator.mediaDevices.getDisplayMedia({video:true})}
+    live=true;
+    const n=$('nick').value.trim();if(n)MY.name=n;
+    myStream.getVideoTracks()[0].addEventListener('ended',()=>{if(live)$('goBtn').click()});
+    $('goBtn').textContent='⏹ Terminar directo';select(MY);
+  }catch(e){
+    $('note').textContent='No se pudo acceder a la cámara ni a la pantalla. Revisa los permisos del navegador (algunos navegadores bloquean esto dentro de vistas incrustadas; prueba abriendo el enlace en su propia pestaña).';
+  }
+};
+
+select(CH[0]);
+(async()=>{
+  try{
+    if(window.claude&&claude.use){db=await claude.use('db');if(db)openChat()}
+  }catch(e){db=null}
+})();
+</script>
+</body>
+</html>
